@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <title>Speed Tracker</title>
+  <style>
+    :root {
+      --bg1: #0b1020;
+      --bg2: #1a1040;
+      --fg: #f8fafc;
+      --muted: #94a3b8;
+      --card: rgba(255, 255, 255, 0.06);
+      --border: rgba(255, 255, 255, 0.12);
+      --accent1: #22d3ee;
+      --accent2: #a855f7;
+      --accent-text: #05111a;
+      --stop: #f43f5e;
+      --warn: #f97316;
+      --track: rgba(255, 255, 255, 0.08);
+    }
+    :root.light {
+      --bg1: #eef2ff;
+      --bg2: #fdf2f8;
+      --fg: #0f172a;
+      --muted: #475569;
+      --card: rgba(255, 255, 255, 0.7);
+      --border: rgba(15, 23, 42, 0.1);
+      --accent1: #0891b2;
+      --accent2: #9333ea;
+      --accent-text: #ffffff;
+      --track: rgba(15, 23, 42, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 20% 10%, var(--bg2), transparent 55%),
+                  radial-gradient(circle at 80% 90%, var(--bg1), transparent 60%),
+                  var(--bg1);
+      color: var(--fg);
+      text-align: center;
+      padding: 16px;
+      transition: background 0.3s, color 0.3s;
+    }
+    .top-bar { position: fixed; top: 14px; right: 14px; }
+    #themeToggle {
+      background: var(--card);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .eyebrow {
+      font-size: 0.8rem;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, var(--accent1), var(--accent2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    h1 { font-size: 1.6rem; font-weight: 700; margin: 0 0 16px; }
+
+    .gauge { position: relative; width: min(74vw, 320px); aspect-ratio: 1; }
+    .gauge svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+    .gauge .track { stroke: var(--track); }
+    .gauge .arc {
+      stroke: url(#grad);
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.4s ease, stroke 0.3s;
+      filter: drop-shadow(0 0 8px rgba(34, 211, 238, 0.45));
+    }
+    .gauge.over .arc { stroke: var(--warn); filter: drop-shadow(0 0 10px rgba(249, 115, 22, 0.6)); }
+    .readout {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    #speed {
+      font-size: clamp(3.5rem, 17vw, 6rem);
+      font-weight: 800;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+    #unit { color: var(--muted); letter-spacing: 0.15em; margin-top: 6px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 20px;
+      width: min(92vw, 420px);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 10px;
+      backdrop-filter: blur(10px);
+    }
+    .card-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+    .card-value { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+
+    .limit-row {
+      margin-top: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    #limitInput {
+      width: 90px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--fg);
+      font-size: 1rem;
+      text-align: center;
+    }
+    .small-btn {
+      margin-top: 10px;
+      background: none;
+      border: none;
+      color: var(--muted);
+      text-decoration: underline;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    #status {
+      margin-top: 14px;
+      min-height: 1.4em;
+      color: var(--muted);
+      font-size: 0.95rem;
+      padding: 0 12px;
+    }
+    #status.warn { color: var(--warn); font-weight: 600; }
+    .chart-card {
+      margin-top: 14px;
+      width: min(92vw, 420px);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 14px;
+      backdrop-filter: blur(10px);
+    }
+    .chart-card svg { display: block; width: 100%; height: 110px; margin-top: 6px; }
+    button#toggle {
+      margin: 20px 0 0;
+      padding: 16px 40px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent1), var(--accent2));
+      color: var(--accent-text);
+      box-shadow: 0 10px 30px -10px var(--accent2);
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+    button#toggle:active { transform: scale(0.97); }
+    button#toggle.stop { background: var(--stop); color: #fff; box-shadow: 0 10px 30px -10px var(--stop); }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <button id="themeToggle">Light mode</button>
+  </div>
+
+  <div class="eyebrow">Live</div>
+  <h1>Speed Tracker</h1>
+
+  <div class="gauge" id="gauge">
+    <svg viewBox="0 0 200 200">
+      <defs>
+        <linearGradient id="grad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="var(--accent1)"/>
+          <stop offset="100%" stop-color="var(--accent2)"/>
+        </linearGradient>
+      </defs>
+      <circle class="track" cx="100" cy="100" r="88" fill="none" stroke-width="12"/>
+      <circle id="arc" class="arc" cx="100" cy="100" r="88" fill="none" stroke-width="12"
+              stroke-dasharray="552.92" stroke-dashoffset="552.92"/>
+    </svg>
+    <div class="readout">
+      <div id="speed">--</div>
+      <div id="unit">KM/H</div>
+    </div>
+  </div>
+
+  <button id="toggle">Show my speed</button>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-label">Max speed</div>
+      <div id="maxSpeed" class="card-value">0</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Average</div>
+      <div id="avgSpeed" class="card-value">0</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Distance (km)</div>
+      <div id="distance" class="card-value">0.00</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Trip time</div>
+      <div id="tripTime" class="card-value">00:00</div>
+    </div>
+  </div>
+  <button id="resetStats" class="small-btn">Reset max, average and trip</button>
+
+  <div class="chart-card">
+    <div class="card-label">Speed over this trip</div>
+    <svg id="chart" viewBox="0 0 300 100" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="lg" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#22d3ee"/>
+          <stop offset="100%" stop-color="#a855f7"/>
+        </linearGradient>
+      </defs>
+      <polyline id="line" fill="none" stroke="url(#lg)" stroke-width="3"
+                stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" points=""/>
+    </svg>
+  </div>
+
+  <div class="limit-row">
+    Alert above
+    <input id="limitInput" type="number" min="10" max="250" value="80"> km/h
+  </div>
+
+  <div id="status">Tap the button to start.</div>
+
+  <script>
+    const GAUGE_MAX = 120;
+    const CIRCUMFERENCE = 2 * Math.PI * 88;
+
+    const $ = (id) => document.getElementById(id);
+    const speedEl = $('speed'), maxEl = $('maxSpeed'), avgEl = $('avgSpeed');
+    const distEl = $('distance'), timeEl = $('tripTime'), statusEl = $('status');
+    const toggleBtn = $('toggle'), themeBtn = $('themeToggle'), resetBtn = $('resetStats');
+    const limitInput = $('limitInput'), arc = $('arc'), gauge = $('gauge');
+
+    let watchId = null;
+    let timerId = null;
+    let wakeLock = null;
+
+    let maxKmh = 0;
+    let tripKm = 0;
+    let tripStart = 0;      // timestamp when tracking started
+    let elapsedBefore = 0;  // ms accumulated before the latest start
+    let lastPos = null;     // last accepted position
+    let wasOver = false;    // to vibrate once per crossing
+    let samples = [];       // speed readings for the chart, one every 3 seconds
+    let lastSampleAt = 0;
+    samples = JSON.parse(localStorage.getItem('samples') || '[]');
+
+    // ---- Restore saved state ----
+    if (localStorage.getItem('theme') === 'light') {
+      document.documentElement.classList.add('light');
+      themeBtn.textContent = 'Dark mode';
+    }
+    maxKmh = Number(localStorage.getItem('maxKmh')) || 0;
+    tripKm = Number(localStorage.getItem('tripKm')) || 0;
+    elapsedBefore = Number(localStorage.getItem('elapsedMs')) || 0;
+    limitInput.value = localStorage.getItem('limitKmh') || 80;
+    maxEl.textContent = Math.round(maxKmh);
+    distEl.textContent = tripKm.toFixed(2);
+    timeEl.textContent = formatTime(elapsedBefore);
+    updateAverage();
+    drawChart();
+
+    // ---- Helpers ----
+    function drawChart() {
+      const line = document.getElementById('line');
+      if (samples.length < 2) { line.setAttribute('points', ''); return; }
+      const top = Math.max(20, ...samples);
+      const step = 300 / (samples.length - 1);
+      const points = samples.map((v, i) =>
+        `${(i * step).toFixed(1)},${(95 - (v / top) * 90).toFixed(1)}`
+      ).join(' ');
+      line.setAttribute('points', points);
+    }
+    function setStatus(msg, warn = false) {
+      statusEl.textContent = msg;
+      statusEl.classList.toggle('warn', warn);
+    }
+
+    function setGauge(kmh, limit) {
+      const fraction = Math.min(kmh / GAUGE_MAX, 1);
+      arc.style.strokeDashoffset = CIRCUMFERENCE * (1 - fraction);
+      gauge.classList.toggle('over', kmh > limit);
+    }
+
+    function formatTime(ms) {
+      const total = Math.floor(ms / 1000);
+      const h = Math.floor(total / 3600);
+      const m = Math.floor((total % 3600) / 60);
+      const s = total % 60;
+      const pad = (n) => String(n).padStart(2, '0');
+      return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+    }
+
+    // Distance in km between two coordinates (haversine formula)
+    function distanceKm(a, b) {
+      const R = 6371;
+      const toRad = (d) => d * Math.PI / 180;
+      const dLat = toRad(b.latitude - a.latitude);
+      const dLon = toRad(b.longitude - a.longitude);
+      const h = Math.sin(dLat / 2) ** 2 +
+                Math.cos(toRad(a.latitude)) * Math.cos(toRad(b.latitude)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(h));
+    }
+
+    function currentElapsed() {
+      return elapsedBefore + (tripStart ? Date.now() - tripStart : 0);
+    }
+
+    function updateAverage() {
+      const hours = currentElapsed() / 3600000;
+      avgEl.textContent = hours > 0 ? Math.round(tripKm / hours) : 0;
+    }
+
+    function saveState() {
+      localStorage.setItem('maxKmh', String(maxKmh));
+      localStorage.setItem('tripKm', String(tripKm));
+      localStorage.setItem('elapsedMs', String(currentElapsed()));
+    }
+
+    // ---- Keep screen awake ----
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (e) {
+        // Not supported or denied; tracking still works.
+      }
+    }
+
+    function releaseWakeLock() {
+      if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      // Screen locks release the wake lock, so request it again when the page is visible.
+      if (document.visibilityState === 'visible' && watchId !== null) requestWakeLock();
+    });
+
+    // ---- GPS ----
+    function onPosition(pos) {
+      const speedMs = pos.coords.speed;
+      const accuracy = pos.coords.accuracy;
+      const kmh = (speedMs === null || Number.isNaN(speedMs)) ? 0 : Math.max(0, speedMs * 3.6);
+      const limit = Number(limitInput.value) || 80;
+
+      speedEl.textContent = Math.round(kmh);
+      setGauge(kmh, limit);
+
+      // Max speed
+      if (kmh > maxKmh) {
+        maxKmh = kmh;
+        maxEl.textContent = Math.round(maxKmh);
+      }
+
+      // Trip distance: only count movement that's clearly larger than GPS noise
+      const here = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+      if (lastPos && accuracy < 30) {
+        const step = distanceKm(lastPos, here);
+        const noiseKm = Math.max(accuracy, 5) / 1000;
+        if (step > noiseKm) {
+          tripKm += step;
+          lastPos = here;
+          distEl.textContent = tripKm.toFixed(2);
+        }
+      } else if (accuracy < 30) {
+        lastPos = here;
+      }
+      updateAverage();
+      saveState();
+
+      // Record a speed sample every 3 seconds for the chart (keep the last 600, about 30 minutes)
+      const now = Date.now();
+      if (now - lastSampleAt >= 3000) {
+        samples.push(Math.round(kmh));
+        if (samples.length > 600) samples.shift();
+        lastSampleAt = now;
+        localStorage.setItem('samples', JSON.stringify(samples));
+        drawChart();
+      }
+
+      // Speed alert
+      const over = kmh > limit;
+      if (over && !wasOver && navigator.vibrate) navigator.vibrate([300, 150, 300]);
+      wasOver = over;
+
+      if (over) {
+        setStatus(`Over the ${limit} km/h limit!`, true);
+      } else if (speedMs === null || Number.isNaN(speedMs)) {
+        setStatus('Speed not available right now (stationary or weak GPS).');
+      } else {
+        setStatus(`GPS accuracy ±${Math.round(accuracy)} m`);
+      }
+    }
+
+    function onError(err) {
+      const messages = {
+        1: 'Location permission denied. Allow it in your browser settings.',
+        2: 'Position unavailable. Check GPS / network.',
+        3: 'Timed out waiting for location.'
+      };
+      setStatus(messages[err.code] || 'Location error: ' + err.message, true);
+    }
+
+    function start() {
+      if (!('geolocation' in navigator)) {
+        setStatus('This browser does not support geolocation.', true);
+        return;
+      }
+      tripStart = Date.now();
+      lastPos = null;
+      watchId = navigator.geolocation.watchPosition(onPosition, onError, {
+        enableHighAccuracy: true,
+        maximumAge: 0,
+        timeout: 10000
+      });
+      timerId = setInterval(() => {
+        timeEl.textContent = formatTime(currentElapsed());
+        updateAverage();
+      }, 1000);
+      requestWakeLock();
+      toggleBtn.textContent = 'Stop';
+      toggleBtn.classList.add('stop');
+      setStatus('Waiting for GPS...');
+    }
+
+    function stop() {
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      watchId = null;
+      clearInterval(timerId);
+      elapsedBefore = currentElapsed();
+      tripStart = 0;
+      saveState();
+      releaseWakeLock();
+      speedEl.textContent = '--';
+      setGauge(0, Infinity);
+      toggleBtn.textContent = 'Show my speed';
+      toggleBtn.classList.remove('stop');
+      setStatus('Stopped. Trip saved on this device.');
+    }
+
+    // ---- Events ----
+    toggleBtn.addEventListener('click', () => {
+      if (watchId === null) start(); else stop();
+    });
+
+    resetBtn.addEventListener('click', () => {
+      maxKmh = 0; tripKm = 0; elapsedBefore = 0;
+      if (tripStart) tripStart = Date.now();
+      lastPos = null;
+      maxEl.textContent = '0';
+      distEl.textContent = '0.00';
+      timeEl.textContent = formatTime(0);
+      updateAverage();
+      localStorage.removeItem('maxKmh');
+      localStorage.removeItem('tripKm');
+      localStorage.removeItem('elapsedMs');
+      samples = [];
+      localStorage.removeItem('samples');
+      drawChart();
+    });
+
+    limitInput.addEventListener('change', () => {
+      localStorage.setItem('limitKmh', limitInput.value);
+    });
+
+    themeBtn.addEventListener('click', () => {
+      const isLight = document.documentElement.classList.toggle('light');
+      themeBtn.textContent = isLight ? 'Dark mode' : 'Light mode';
+      localStorage.setItem('theme', isLight ? 'light' : 'dark');
+    });
+
+    // Register the service worker-free install: browsers read manifest.json automatically.
+  </script>
+</body>
+</html>
